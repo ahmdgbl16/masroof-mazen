@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="مصروفات مازن">
+<meta name="theme-color" content="#0a1620">
+<title>مصروفات مازن جبل</title>
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    touch-action: manipulation;
+    font-family: 'Tahoma', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(165deg, #0a1620 0%, #122530 40%, #1a3a4a 100%);
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 12px 12px 32px;
+    color: #1a1a1a;
+  }
+
+  .app { max-width: 440px; margin: 0 auto; }
+
+  /* ===== Header ===== */
+  .header {
+    text-align: center;
+    color: #fff;
+    margin-bottom: 16px;
+    padding-top: 4px;
+    position: relative;
+  }
+  .header .owner { font-size: 17px; font-weight: 800; letter-spacing: 0.2px; opacity: 0.95; }
+  .header .date { font-size: 12.5px; font-weight: 600; opacity: 0.65; margin-top: 3px; }
+  .logout-btn {
+    position: absolute;
+    top: 0; left: 0;
+    background: rgba(255,255,255,0.08);
+    border: none;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 12px;
+    min-height: 36px;
+    border-radius: 18px;
+    cursor: pointer;
+    opacity: 0.8;
+  }
+  .logout-btn:active { opacity: 1; background: rgba(255,255,255,0.16); }
+  .sync-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 8px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.07);
+    backdrop-filter: blur(6px);
+  }
+  .sync-status.connecting { color: #f0d97a; }
+  .sync-status.synced { color: #6fe3a3; }
+  .sync-status.error { color: #f08a8a; }
+
+  /* ===== Funds Card ===== */
+  .funds-card {
+    background: linear-gradient(160deg, #ffffff 0%, #f3faf6 100%);
+    border-radius: 20px;
+    padding: 18px 16px 16px;
+    text-align: center;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.2);
+    margin-bottom: 12px;
+    border-top: 4px solid #27ae60;
+    position: relative;
+    overflow: hidden;
+  }
+  .funds-card::before {
+    content: '';
+    position: absolute;
+    top: -50px; left: -30px;
+    width: 140px; height: 140px;
+    background: radial-gradient(circle, rgba(39,174,96,0.1) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .funds-label { font-size: 13px; font-weight: 800; color: #1e8449; letter-spacing: 0.3px; }
+  .funds-amount {
+    font-size: 34px; font-weight: 900; color: #167a42;
+    direction: ltr; margin-top: 4px; letter-spacing: 0.4px;
+  }
+  .funds-amount .currency,
+  .split-amount .currency {
+    font-size: 14px; font-weight: 700; color: #7f8c8d; margin-inline-start: 4px;
+  }
+
+  .progress-wrap { margin: 12px 4px 4px; background: #e8f5e9; border-radius: 10px; height: 8px; overflow: hidden; }
+  .progress-bar {
+    height: 100%; border-radius: 10px;
+    background: linear-gradient(90deg, #27ae60, #2ecc71);
+    transition: width 0.45s ease; width: 0%;
+  }
+  .progress-bar.low { background: linear-gradient(90deg, #e67e22, #f39c12); }
+  .progress-bar.critical { background: linear-gradient(90deg, #c0392b, #e74c3c); }
+  .progress-text { font-size: 11px; font-weight: 700; color: #5d6d7e; margin-top: 6px; }
+
+  .funds-btn {
+    margin-top: 12px; width: 100%; padding: 12px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, #27ae60, #1e8449);
+    color: #fff; font-size: 14.5px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 3px 12px rgba(39,174,96,0.3);
+    transition: transform .12s, box-shadow .12s;
+  }
+  .funds-btn:active { transform: scale(0.97); }
+  .funds-form { margin-top: 12px; }
+  .funds-form.hidden { display: none; }
+  .funds-form .amount-box { margin-bottom: 8px; }
+  .funds-list { margin-top: 10px; max-height: 180px; overflow-y: auto; text-align: right; }
+  .funds-row {
+    display: grid; grid-template-columns: 1fr 1.5fr auto; gap: 4px; align-items: center;
+    padding: 4px 2px; border-top: 1px solid #e8f5e9; font-size: 12.5px;
+  }
+  .funds-row .cell-amount { color: #1e8449; font-weight: 800; }
+
+  /* ===== Today Summary ===== */
+  .today-card {
+    background: #ffffff; border-radius: 20px; padding: 14px 16px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.18); margin-bottom: 12px;
+    border: 1px solid rgba(192,57,43,0.12);
+  }
+  .today-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .today-title { font-size: 14px; font-weight: 800; color: #c0392b; }
+  .today-total {
+    font-size: 13px; font-weight: 900; color: #2c5364; direction: ltr;
+    background: #f4f6f7; padding: 3px 9px; border-radius: 8px;
+  }
+  .today-header, .today-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px 2px; }
+  .today-header { font-size: 11.5px; font-weight: 800; color: #95a5a6; border-bottom: 1.5px solid #f0f2f4; }
+  .today-row { border-bottom: 1px solid #f0f2f4; font-size: 13.5px; }
+  .today-row:last-child { border-bottom: none; }
+
+  /* ===== Split totals ===== */
+  .split-card { display: flex; gap: 10px; margin-bottom: 12px; }
+  .split-box {
+    flex: 1; background: #ffffff; border-radius: 18px; padding: 14px 8px;
+    text-align: center; box-shadow: 0 5px 18px rgba(0,0,0,0.15); min-width: 0;
+  }
+  .split-box.remaining { border-top: 4px solid #2c5364; }
+  .split-box.spent { border-top: 4px solid #c0392b; }
+  .split-label { font-size: 12.5px; font-weight: 800; color: #5d6d7e; }
+  .split-amount {
+    font-size: 22px; font-weight: 900; color: #0f2027; direction: ltr;
+    margin-top: 6px; overflow-wrap: anywhere;
+  }
+  .split-box.spent .split-amount { color: #c0392b; }
+  .split-amount.negative { color: #c0392b; }
+
+  /* ===== Stats Card ===== */
+  .stats-card {
+    background: #ffffff; border-radius: 20px; padding: 14px 16px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.18); margin-bottom: 12px; border-top: 4px solid #3498db;
+  }
+  .stats-title { font-size: 14px; font-weight: 800; color: #2980b9; text-align: center; margin-bottom: 12px; }
+  .stats-row { display: flex; gap: 10px; }
+  .stats-box { flex: 1; background: #f7fafc; border-radius: 14px; padding: 12px 8px; text-align: center; min-width: 0; }
+  .stats-label { font-size: 11.5px; font-weight: 700; color: #7f8c8d; margin-bottom: 4px; }
+  .stats-value { font-size: 15px; font-weight: 900; color: #2c3e50; overflow-wrap: anywhere; }
+  .stats-value.money { direction: ltr; color: #c0392b; }
+
+  /* ===== Input Card ===== */
+  .input-card {
+    background: #ffffff; border-radius: 20px; padding: 16px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.18); margin-bottom: 12px;
+  }
+  .field-label { font-size: 12.5px; font-weight: 800; color: #34495e; margin-bottom: 6px; display: block; }
+  .amount-box, .category-box, .modal-input {
+    width: 100%; border: 1.8px solid #e0e6ea; border-radius: 12px; padding: 13px 14px;
+    font-size: 17px; font-weight: 700; color: #0f2027; background: #f7f9fa; outline: none;
+    transition: border-color .2s, background .2s, box-shadow .2s;
+    font-family: inherit;
+  }
+  .amount-box { direction: ltr; text-align: right; margin-bottom: 12px; }
+  .amount-box:focus, .category-box:focus, .modal-input:focus {
+    border-color: #c0392b; background: #fff; box-shadow: 0 0 0 3px rgba(192,57,43,0.1);
+  }
+  .category-box { direction: rtl; text-align: right; }
+
+  .cat-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .cat-chip {
+    border: 1.5px solid #e0e6ea; background: #f7f9fa; color: #2c3e50;
+    font-size: 12.5px; font-weight: 700; padding: 8px 12px; border-radius: 20px; cursor: pointer;
+    transition: background .15s, border-color .15s, transform .1s; font-family: inherit;
+  }
+  .cat-chip:active { transform: scale(0.96); background: #eaf2f8; border-color: #3498db; color: #2980b9; }
+
+  .add-btn {
+    width: 100%; margin-top: 14px; padding: 14px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, #c0392b, #a93226);
+    color: #fff; font-size: 15px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(192,57,43,0.3);
+    transition: transform .12s, box-shadow .12s; font-family: inherit;
+  }
+  .add-btn:active { transform: scale(0.97); }
+
+  /* ===== Summary ===== */
+  .summary-card {
+    background: #ffffff; border-radius: 20px; padding: 16px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.18); margin-bottom: 14px;
+  }
+  .summary-title { font-size: 15px; font-weight: 800; color: #2c5364; margin-bottom: 10px; text-align: center; }
+  .summary-header, .summary-row {
+    display: grid; grid-template-columns: 0.85fr 0.7fr 0.95fr 0.9fr auto;
+    gap: 3px; align-items: center; padding: 2px 1px;
+  }
+  .summary-header { font-size: 10.5px; font-weight: 800; color: #95a5a6; border-bottom: 1.5px solid #f0f2f4; padding: 10px 1px; }
+  .summary-row { border-bottom: 1px solid #f0f2f4; font-size: 12.5px; }
+  .summary-row:last-of-type { border-bottom: none; }
+  .cell-category { font-weight: 700; color: #2c3e50; text-align: right; overflow-wrap: anywhere; }
+  .cell-day, .cell-date { font-weight: 600; color: #5d6d7e; text-align: right; }
+  .cell-amount { font-weight: 900; color: #c0392b; direction: ltr; text-align: right; }
+  .cell-actions { display: flex; align-items: center; }
+  .cell-edit, .cell-delete {
+    background: none; border: none; font-size: 18px; font-weight: 900; cursor: pointer;
+    min-width: 40px; min-height: 44px; line-height: 1; border-radius: 10px;
+    transition: background .15s, color .15s; font-family: inherit;
+  }
+  .cell-edit { color: #95a5a6; }
+  .cell-edit:active { color: #2c5364; background: #eef2f5; }
+  .cell-delete { color: #bdc3c7; font-size: 22px; }
+  .cell-delete:active { color: #c0392b; background: #fdf2f2; }
+
+  .more-btn {
+    width: 100%; margin-top: 10px; padding: 12px; border: 1.5px dashed #c5ced6;
+    background: #f7f9fa; color: #5d6d7e; border-radius: 12px;
+    font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit;
+  }
+  .more-btn:active { background: #eaf2f8; }
+
+  .empty-msg { text-align: center; color: #a0aab4; font-size: 13.5px; font-weight: 700; padding: 20px 0 16px; }
+  .empty-msg .empty-icon { font-size: 28px; display: block; margin-bottom: 6px; opacity: 0.5; }
+
+  .export-row { display: flex; gap: 10px; }
+  .export-btn {
+    flex: 1; padding: 15px 8px; border: none; border-radius: 14px;
+    background: linear-gradient(135deg, #0f2027, #1a3545);
+    color: #fff; font-size: 14px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.28); transition: transform .12s; font-family: inherit;
+  }
+  .export-btn.alt { background: linear-gradient(135deg, #1e5f74, #2c7f96); }
+  .export-btn:active { transform: scale(0.98); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 28px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #1e8449; color: #fff; padding: 12px 22px; border-radius: 12px;
+    font-size: 14px; font-weight: 800; box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    z-index: 700; opacity: 0; transition: transform .3s ease, opacity .3s ease;
+    pointer-events: none; max-width: 90vw; text-align: center;
+  }
+  .toast.err { background: #c0392b; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* ===== Lock Screen ===== */
+  .lock-overlay {
+    position: fixed; inset: 0;
+    background: linear-gradient(165deg, #0a1620 0%, #122530 50%, #1a3a4a 100%);
+    display: flex; align-items: center; justify-content: center; z-index: 500; padding: 20px;
+  }
+  .lock-overlay.hidden { display: none; }
+  .lock-box {
+    background: #ffffff; border-radius: 22px; padding: 30px 24px; width: 100%; max-width: 330px;
+    text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+  }
+  .lock-icon { font-size: 40px; margin-bottom: 8px; }
+  .lock-title { font-size: 18px; font-weight: 800; color: #2c5364; margin-bottom: 5px; }
+  .lock-sub { font-size: 12.5px; font-weight: 600; color: #7f8c8d; margin-bottom: 20px; }
+  .lock-input {
+    width: 100%; border: 2px solid #e0e6ea; border-radius: 12px; padding: 14px;
+    font-size: 22px; font-weight: 800; color: #0f2027; background: #f7f9fa; outline: none;
+    text-align: center; letter-spacing: 5px; direction: ltr; margin-bottom: 10px;
+    transition: border-color .2s, box-shadow .2s; font-family: inherit;
+  }
+  .lock-input:focus { border-color: #c0392b; background: #fff; box-shadow: 0 0 0 3px rgba(192,57,43,0.1); }
+  .lock-error { font-size: 12.5px; font-weight: 700; color: #c0392b; min-height: 18px; margin-bottom: 6px; }
+  .lock-btn {
+    width: 100%; padding: 14px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, #c0392b, #a93226);
+    color: #fff; font-size: 15px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(192,57,43,0.28); font-family: inherit;
+  }
+  .lock-btn:active { transform: scale(0.97); }
+  .lock-btn:disabled { opacity: 0.5; }
+  body.locked .app { display: none; }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(5,12,18,0.7); z-index: 600;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    backdrop-filter: blur(3px);
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal-box {
+    background: #fff; border-radius: 20px; padding: 22px 18px 16px; width: 100%; max-width: 340px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.4); max-height: 90vh; overflow-y: auto;
+  }
+  .modal-title { font-size: 16px; font-weight: 800; color: #2c5364; text-align: center; margin-bottom: 6px; }
+  .modal-title.danger { color: #c0392b; }
+  .modal-msg { font-size: 13px; font-weight: 600; color: #5d6d7e; text-align: center; margin-bottom: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+  .modal-field { margin-bottom: 10px; }
+  .modal-input { padding: 12px 14px; font-size: 16px; }
+  .modal-input.ltr { direction: ltr; text-align: right; }
+  .modal-input.pin { direction: ltr; text-align: center; letter-spacing: 4px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 6px; }
+  .modal-actions button {
+    flex: 1; padding: 13px; border: none; border-radius: 12px; font-size: 14.5px;
+    font-weight: 800; cursor: pointer; font-family: inherit;
+  }
+  .modal-cancel { background: #eef1f3; color: #5d6d7e; }
+  .modal-ok { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+  .modal-ok.green { background: linear-gradient(135deg, #27ae60, #1e8449); }
+  .modal-actions button:active { transform: scale(0.97); }
+
+  /* ===== Print (PDF) ===== */
+  #printArea { display: none; }
+  @page { size: A4; margin: 14mm; }
+  @media print {
+    body { background: #fff !important; padding: 0 !important; color: #000; min-height: 0; }
+    body > :not(#printArea) { display: none !important; }
+    #printArea { display: block; direction: rtl; font-family: 'Tahoma', 'Segoe UI', sans-serif; color: #000; }
+    #printArea h1 { font-size: 20px; text-align: center; margin-bottom: 4px; }
+    #printArea h2 { font-size: 14px; margin: 18px 0 6px; }
+    #printArea .p-date { text-align: center; font-size: 12px; margin-bottom: 14px; color: #444; }
+    #printArea .p-sum { display: flex; justify-content: space-around; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+    #printArea table { width: 100%; border-collapse: collapse; }
+    #printArea th, #printArea td { border: 1px solid #bbb; padding: 6px 8px; font-size: 12px; text-align: right; }
+    #printArea th { background: #eee; }
+    #printArea thead { display: table-header-group; }
+    #printArea tr { page-break-inside: avoid; }
+  }
+
+  @media (max-width: 380px) {
+    .funds-amount { font-size: 28px; }
+    .split-amount { font-size: 19px; }
+    body { padding: 10px 10px 28px; }
+    .summary-header, .summary-row {
+      grid-template-columns: 0.8fr 0.65fr 0.9fr 0.85fr auto;
+      font-size: 11.5px;
+    }
+  }
+</style>
+<script>
+/* ملكية: إعداد المعلم أحمد فتحي أبو جبل — تطبيق مصروفات مازن جبل، النسخ الرسمية على نطاقاته المعتمدة فقط */
+(function(){var ok=['ahmdgbl16.github.io','ahmedgabal.com','www.ahmedgabal.com','localhost','127.0.0.1',''];var h=location.hostname,p=location.protocol;if(p==='capacitor:'||p==='ionic:'||p==='file:'||ok.indexOf(h)>-1)return;document.documentElement.style.display='none';document.addEventListener('DOMContentLoaded',function(){document.body.innerHTML='<div dir="rtl" style="font-family:sans-serif;text-align:center;padding:60px 24px;font-size:22px;line-height:2">هذا التطبيق ملك للمعلم أحمد فتحي أبو جبل<br>وهذه نسخة غير مصرح بها لا تعمل خارج المواقع الرسمية</div>';document.documentElement.style.display='block';});})();
+</script>
+</head>
+<body class="locked">
+
+<div class="lock-overlay" id="lockOverlay">
+  <div class="lock-box">
+    <div class="lock-icon">🔒</div>
+    <div class="lock-title">مصروفات مازن جبل</div>
+    <div class="lock-sub">أدخل الرقم السري للدخول</div>
+    <input type="password" inputmode="numeric" id="lockInput" class="lock-input" placeholder="••••••••" maxlength="20" autocomplete="off">
+    <div class="lock-error" id="lockError"></div>
+    <button class="lock-btn" id="lockBtn" onclick="checkLockPin()">دخول</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="header">
+    <button class="logout-btn" onclick="lockApp()" aria-label="قفل التطبيق">🔒 قفل</button>
+    <div class="owner">مصروفات مازن جبل</div>
+    <div class="date" id="todayDate"></div>
+    <div class="sync-status connecting" id="syncStatus">جاري الاتصال بالمزامنة...</div>
+  </div>
+
+  <div class="funds-card">
+    <div class="funds-label">إجمالي الأموال</div>
+    <div class="funds-amount" id="fundsAmount">0.00<span class="currency">ريال</span></div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="progress-text" id="progressText">المتبقي 0%</div>
+    <button class="funds-btn" onclick="toggleFundsForm()">+ إضافة أموال</button>
+    <div class="funds-form hidden" id="fundsForm">
+      <input type="text" inputmode="decimal" id="fundsInput" class="amount-box" placeholder="0.00" autocomplete="off">
+      <button class="add-btn" onclick="addFunds()">تأكيد إضافة الأموال</button>
+    </div>
+    <div class="funds-list" id="fundsList"></div>
+  </div>
+
+  <div class="today-card">
+    <div class="today-title-row">
+      <span class="today-title">ملخص مصروفات اليوم</span>
+      <span class="today-total" id="todayTotal">0.00 ريال</span>
+    </div>
+    <div class="today-header">
+      <span>المبلغ</span>
+      <span>الصنف</span>
+    </div>
+    <div id="todayList">
+      <div class="empty-msg"><span class="empty-icon">🛒</span>لا توجد مشتريات اليوم بعد</div>
+    </div>
+  </div>
+
+  <div class="split-card">
+    <div class="split-box remaining">
+      <div class="split-label">إجمالي المتبقي</div>
+      <div class="split-amount" id="remainingAmount">0.00<span class="currency">ريال</span></div>
+    </div>
+    <div class="split-box spent">
+      <div class="split-label">إجمالي المصروفات</div>
+      <div class="split-amount" id="totalAmount">0.00<span class="currency">ريال</span></div>
+    </div>
+  </div>
+
+  <div class="stats-card">
+    <div class="stats-title">إحصائيات سريعة</div>
+    <div class="stats-row">
+      <div class="stats-box">
+        <div class="stats-label">أعلى صنف صرف</div>
+        <div class="stats-value" id="topCategory">—</div>
+      </div>
+      <div class="stats-box">
+        <div class="stats-label">متوسط يومي</div>
+        <div class="stats-value money" id="dailyAvg">0.00 ريال</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-card">
+    <label class="field-label" for="amountInput">المبلغ</label>
+    <input type="text" inputmode="decimal" id="amountInput" class="amount-box" placeholder="0.00" autocomplete="off">
+
+    <label class="field-label" for="categoryInput">الصنف</label>
+    <input type="text" id="categoryInput" class="category-box" placeholder="مثال: مواصلات" maxlength="40" autocomplete="off">
+    <div class="cat-chips">
+      <button type="button" class="cat-chip" data-cat="مواصلات">🚗 مواصلات</button>
+      <button type="button" class="cat-chip" data-cat="طعام">🍔 طعام</button>
+      <button type="button" class="cat-chip" data-cat="فواتير">💡 فواتير</button>
+      <button type="button" class="cat-chip" data-cat="تسوق">🛒 تسوق</button>
+      <button type="button" class="cat-chip" data-cat="صحة">💊 صحة</button>
+      <button type="button" class="cat-chip" data-cat="ترفيه">🎮 ترفيه</button>
+      <button type="button" class="cat-chip" data-cat="أخرى">📦 أخرى</button>
+    </div>
+
+    <button class="add-btn" onclick="addExpense()">إضافة المصروف</button>
+  </div>
+
+  <div class="summary-card">
+    <div class="summary-title">ملخص المصروفات</div>
+    <div class="summary-header">
+      <span>المبلغ</span>
+      <span>اليوم</span>
+      <span>التاريخ</span>
+      <span>الصنف</span>
+      <span></span>
+    </div>
+    <div id="summaryList">
+      <div class="empty-msg"><span class="empty-icon">📋</span>لا توجد مصروفات مسجلة بعد</div>
+    </div>
+  </div>
+
+  <div class="export-row">
+    <button class="export-btn" onclick="exportPDF()">🖨 PDF / طباعة</button>
+    <button class="export-btn alt" onclick="exportCSV()">📊 Excel (CSV)</button>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="modal">
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-msg" id="modalMsg"></div>
+    <div id="modalFields"></div>
+    <div class="lock-error" id="modalError"></div>
+    <div class="modal-actions">
+      <button type="button" class="modal-cancel" id="modalCancel">إلغاء</button>
+      <button type="button" class="modal-ok" id="modalOk">تأكيد</button>
+    </div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const _0x3bb9ed=_0xae7a;(function(_0x10e586,_0x595b8a){const _0x2cbd1b=_0xae7a,_0xba2f58=_0x10e586();while(!![]){try{const _0x291148=-parseInt(_0x2cbd1b(0x209))/0x1+-parseInt(_0x2cbd1b(0x1ab))/0x2*(parseInt(_0x2cbd1b(0x261))/0x3)+parseInt(_0x2cbd1b(0x27b))/0x4+-parseInt(_0x2cbd1b(0x29f))/0x5*(-parseInt(_0x2cbd1b(0x243))/0x6)+-parseInt(_0x2cbd1b(0x287))/0x7+parseInt(_0x2cbd1b(0x297))/0x8*(parseInt(_0x2cbd1b(0x218))/0x9)+parseInt(_0x2cbd1b(0x258))/0xa*(parseInt(_0x2cbd1b(0x271))/0xb);if(_0x291148===_0x595b8a)break;else _0xba2f58['push'](_0xba2f58['shift']());}catch(_0x25829a){_0xba2f58['push'](_0xba2f58['shift']());}}}(_0x9dc4,0x69930));function esc(_0xeb8cfa){const _0x41f58a=_0xae7a;return String(_0xeb8cfa==null?'':_0xeb8cfa)['replace'](/[&<>"']/g,_0x1124c2=>({'&':_0x41f58a(0x1f1),'<':_0x41f58a(0x26e),'>':_0x41f58a(0x1a3),'\x22':_0x41f58a(0x1da),'\x27':_0x41f58a(0x202)}[_0x1124c2]));}const $=_0x13c348=>document[_0x3bb9ed(0x1d8)](_0x13c348);function sha256(_0x1eaa10){const _0x37464d=_0x3bb9ed,_0x3d9fee=(_0x148d01,_0x28fb73)=>_0x148d01>>>_0x28fb73|_0x148d01<<0x20-_0x28fb73,_0x1cd218=Array[_0x37464d(0x1b6)](new TextEncoder()[_0x37464d(0x1e4)](_0x1eaa10)),_0x509908=_0x1cd218[_0x37464d(0x254)]*0x8;_0x1cd218[_0x37464d(0x25e)](0x80);while(_0x1cd218[_0x37464d(0x254)]%0x40!==0x38)_0x1cd218[_0x37464d(0x25e)](0x0);const _0x52d590=Math[_0x37464d(0x1e2)](_0x509908/0x100000000),_0x13c139=_0x509908>>>0x0;for(let _0x3f2466=0x3;_0x3f2466>=0x0;_0x3f2466--)_0x1cd218['push'](_0x52d590>>>_0x3f2466*0x8&0xff);for(let _0x52f060=0x3;_0x52f060>=0x0;_0x52f060--)_0x1cd218[_0x37464d(0x25e)](_0x13c139>>>_0x52f060*0x8&0xff);const _0x3a31e6=[],_0x598487=[];for(let _0x11fb26=0x2,_0x4f7397=0x0;_0x4f7397<0x40;_0x11fb26++){let _0x2aca64=!![];for(let _0x41f761=0x2;_0x41f761*_0x41f761<=_0x11fb26;_0x41f761++)if(_0x11fb26%_0x41f761===0x0){_0x2aca64=![];break;}if(!_0x2aca64)continue;if(_0x4f7397<0x8)_0x598487[_0x4f7397]=Math[_0x37464d(0x269)](_0x11fb26,0.5)%0x1*0x100000000|0x0;_0x3a31e6[_0x4f7397++]=Math[_0x37464d(0x269)](_0x11fb26,0x1/0x3)%0x1*0x100000000|0x0;}for(let _0x20c00a=0x0;_0x20c00a<_0x1cd218[_0x37464d(0x254)];_0x20c00a+=0x40){const _0x2b882c=new Array(0x40);for(let _0x24ba21=0x0;_0x24ba21<0x10;_0x24ba21++)_0x2b882c[_0x24ba21]=_0x1cd218[_0x20c00a+_0x24ba21*0x4]<<0x18|_0x1cd218[_0x20c00a+_0x24ba21*0x4+0x1]<<0x10|_0x1cd218[_0x20c00a+_0x24ba21*0x4+0x2]<<0x8|_0x1cd218[_0x20c00a+_0x24ba21*0x4+0x3];for(let _0x2ad37b=0x10;_0x2ad37b<0x40;_0x2ad37b++){const _0x31bada=_0x3d9fee(_0x2b882c[_0x2ad37b-0xf],0x7)^_0x3d9fee(_0x2b882c[_0x2ad37b-0xf],0x12)^_0x2b882c[_0x2ad37b-0xf]>>>0x3,_0x3a81a5=_0x3d9fee(_0x2b882c[_0x2ad37b-0x2],0x11)^_0x3d9fee(_0x2b882c[_0x2ad37b-0x2],0x13)^_0x2b882c[_0x2ad37b-0x2]>>>0xa;_0x2b882c[_0x2ad37b]=_0x2b882c[_0x2ad37b-0x10]+_0x31bada+_0x2b882c[_0x2ad37b-0x7]+_0x3a81a5|0x0;}let [_0x3777a5,_0x48047d,_0x3fb791,_0x71c90,_0xeaf54,_0x4c1679,_0x26e112,_0xa73d20]=_0x598487;for(let _0x1de674=0x0;_0x1de674<0x40;_0x1de674++){const _0x3502a8=_0x3d9fee(_0xeaf54,0x6)^_0x3d9fee(_0xeaf54,0xb)^_0x3d9fee(_0xeaf54,0x19),_0x5f5c34=_0xeaf54&_0x4c1679^~_0xeaf54&_0x26e112,_0x3a747e=_0xa73d20+_0x3502a8+_0x5f5c34+_0x3a31e6[_0x1de674]+_0x2b882c[_0x1de674]|0x0,_0x4dfaa5=_0x3d9fee(_0x3777a5,0x2)^_0x3d9fee(_0x3777a5,0xd)^_0x3d9fee(_0x3777a5,0x16),_0x55ea9a=_0x3777a5&_0x48047d^_0x3777a5&_0x3fb791^_0x48047d&_0x3fb791,_0x15ab0b=_0x4dfaa5+_0x55ea9a|0x0;_0xa73d20=_0x26e112,_0x26e112=_0x4c1679,_0x4c1679=_0xeaf54,_0xeaf54=_0x71c90+_0x3a747e|0x0,_0x71c90=_0x3fb791,_0x3fb791=_0x48047d,_0x48047d=_0x3777a5,_0x3777a5=_0x3a747e+_0x15ab0b|0x0;}_0x598487[0x0]=_0x598487[0x0]+_0x3777a5|0x0,_0x598487[0x1]=_0x598487[0x1]+_0x48047d|0x0,_0x598487[0x2]=_0x598487[0x2]+_0x3fb791|0x0,_0x598487[0x3]=_0x598487[0x3]+_0x71c90|0x0,_0x598487[0x4]=_0x598487[0x4]+_0xeaf54|0x0,_0x598487[0x5]=_0x598487[0x5]+_0x4c1679|0x0,_0x598487[0x6]=_0x598487[0x6]+_0x26e112|0x0,_0x598487[0x7]=_0x598487[0x7]+_0xa73d20|0x0;}return _0x598487[_0x37464d(0x1aa)](_0x4a140a=>(_0x4a140a>>>0x0)[_0x37464d(0x1cf)](0x10)[_0x37464d(0x266)](0x8,'0'))[_0x37464d(0x1fd)]('');}const SALT='mazen-v1|',LOCK_HASH=_0x3bb9ed(0x1ad),ACTION_HASH=_0x3bb9ed(0x289),UNLOCK_DAYS=0x1e,LS_UNLOCK=_0x3bb9ed(0x2a2),lockInputEl=$(_0x3bb9ed(0x206)),lockErrorEl=$(_0x3bb9ed(0x22a)),lockBtnEl=$(_0x3bb9ed(0x255));let failCount=0x0,lockedUntil=0x0;function unlockApp(){const _0x1452cc=_0x3bb9ed;document[_0x1452cc(0x18e)][_0x1452cc(0x219)]['remove'](_0x1452cc(0x1dd)),$(_0x1452cc(0x191))[_0x1452cc(0x219)][_0x1452cc(0x21f)](_0x1452cc(0x198)),lockInputEl[_0x1452cc(0x199)]='',lockErrorEl[_0x1452cc(0x299)]='';try{localStorage[_0x1452cc(0x1d6)](LS_UNLOCK,String(Date[_0x1452cc(0x26d)]()));}catch(_0x571bb3){}}function lockApp(){const _0x35f9dc=_0x3bb9ed;try{localStorage[_0x35f9dc(0x275)](LS_UNLOCK);}catch(_0x516032){}document[_0x35f9dc(0x18e)][_0x35f9dc(0x219)]['add'](_0x35f9dc(0x1dd)),$(_0x35f9dc(0x191))['classList'][_0x35f9dc(0x20f)](_0x35f9dc(0x198)),lockInputEl[_0x35f9dc(0x190)]();}function checkLockPin(){const _0x5943cc=_0x3bb9ed,_0x5a205c=Date[_0x5943cc(0x26d)]();if(_0x5a205c<lockedUntil){lockErrorEl['textContent']=_0x5943cc(0x1d9)+Math['ceil']((lockedUntil-_0x5a205c)/0x3e8)+_0x5943cc(0x201);return;}sha256(SALT+lockInputEl[_0x5943cc(0x199)])===LOCK_HASH?(failCount=0x0,unlockApp()):(failCount++,lockInputEl[_0x5943cc(0x199)]='',failCount>=0x5?(failCount=0x0,lockedUntil=Date[_0x5943cc(0x26d)]()+0x7530,lockErrorEl['textContent']=_0x5943cc(0x1f3),lockBtnEl['disabled']=!![],setTimeout(()=>{const _0x3dc255=_0x5943cc;lockBtnEl[_0x3dc255(0x21a)]=![],lockErrorEl[_0x3dc255(0x299)]='';},0x7530)):(lockErrorEl['textContent']=_0x5943cc(0x1a8),lockInputEl[_0x5943cc(0x190)]()));}lockInputEl[_0x3bb9ed(0x26a)](_0x3bb9ed(0x211),_0x3ec8d9=>{const _0x3d827b=_0x3bb9ed;_0x3ec8d9[_0x3d827b(0x19e)]===_0x3d827b(0x2a5)&&(_0x3ec8d9[_0x3d827b(0x1fc)](),checkLockPin());}),function initLock(){const _0x139574=_0x3bb9ed;let _0x2498ba=0x0;try{_0x2498ba=parseInt(localStorage[_0x139574(0x279)](LS_UNLOCK),0xa)||0x0;}catch(_0x128789){}_0x2498ba&&Date[_0x139574(0x26d)]()-_0x2498ba<UNLOCK_DAYS*0x5265c00?unlockApp():window[_0x139574(0x26a)]('DOMContentLoaded',()=>lockInputEl[_0x139574(0x190)]());}();const modalEl=$('modal');let modalResolve=null;function closeModal(_0x5e3ef4){const _0x46f455=_0x3bb9ed;modalEl[_0x46f455(0x219)][_0x46f455(0x21f)]('hidden');const _0x10f882=modalResolve;modalResolve=null;if(_0x10f882)_0x10f882(_0x5e3ef4);}function openModal(_0x596e81){if(modalResolve)closeModal(null);return new Promise(_0xe34d84=>{const _0x1e0468=_0xae7a;modalResolve=_0xe34d84;const _0x43299f=$('modalTitle');_0x43299f[_0x1e0468(0x299)]=_0x596e81[_0x1e0468(0x214)]||'',_0x43299f[_0x1e0468(0x219)][_0x1e0468(0x203)](_0x1e0468(0x231),!!_0x596e81[_0x1e0468(0x231)]),$(_0x1e0468(0x25a))['textContent']=_0x596e81[_0x1e0468(0x2a0)]||'',$('modalMsg')[_0x1e0468(0x22b)][_0x1e0468(0x1bb)]=_0x596e81[_0x1e0468(0x2a0)]?'':_0x1e0468(0x216),$(_0x1e0468(0x1ec))[_0x1e0468(0x299)]='';const _0x29a83a=$(_0x1e0468(0x238));_0x29a83a[_0x1e0468(0x1f4)]='';const _0x365133={},_0x1273f1=(_0x596e81[_0x1e0468(0x1ed)]||[])[_0x1e0468(0x192)]();if(_0x596e81[_0x1e0468(0x224)])_0x1273f1['push']({'key':_0x1e0468(0x224),'label':_0x1e0468(0x1a2),'pin':!![]});_0x1273f1['forEach'](_0x16611e=>{const _0x36b879=_0x1e0468,_0x3dd309=document[_0x36b879(0x21b)]('div');_0x3dd309[_0x36b879(0x2a1)]=_0x36b879(0x24d);const _0x51c6cc=document[_0x36b879(0x21b)](_0x36b879(0x262));_0x51c6cc[_0x36b879(0x2a1)]='field-label',_0x51c6cc[_0x36b879(0x299)]=_0x16611e[_0x36b879(0x262)];const _0x334923=document['createElement'](_0x36b879(0x19d));_0x334923[_0x36b879(0x2a1)]=_0x36b879(0x1fe)+(_0x16611e[_0x36b879(0x28a)]?_0x36b879(0x25c):'')+(_0x16611e[_0x36b879(0x224)]?'\x20pin':''),_0x334923['type']=_0x16611e['pin']?_0x36b879(0x222):_0x36b879(0x264);if(_0x16611e['pin'])_0x334923['setAttribute'](_0x36b879(0x268),_0x36b879(0x27f));else{if(_0x16611e[_0x36b879(0x268)])_0x334923[_0x36b879(0x1f2)](_0x36b879(0x268),_0x16611e['inputmode']);}_0x334923[_0x36b879(0x1b3)]='off';if(_0x16611e[_0x36b879(0x207)])_0x334923[_0x36b879(0x1b2)]=_0x16611e['maxlength'];if(_0x16611e['value']!=null)_0x334923[_0x36b879(0x199)]=_0x16611e[_0x36b879(0x199)];_0x3dd309[_0x36b879(0x20c)](_0x51c6cc),_0x3dd309[_0x36b879(0x20c)](_0x334923),_0x29a83a['appendChild'](_0x3dd309),_0x365133[_0x16611e['key']]=_0x334923;});const _0x2e952f=$(_0x1e0468(0x23c));_0x2e952f['textContent']=_0x596e81['okText']||_0x1e0468(0x1ff),_0x2e952f['classList'][_0x1e0468(0x203)]('green',!!_0x596e81[_0x1e0468(0x1be)]);function _0x42e298(){const _0x2edc69=_0x1e0468,_0x21cffd={};Object[_0x2edc69(0x223)](_0x365133)[_0x2edc69(0x23f)](_0x4106f1=>_0x21cffd[_0x4106f1]=_0x365133[_0x4106f1][_0x2edc69(0x199)]);if(_0x596e81['pin']&&sha256(SALT+String(_0x21cffd[_0x2edc69(0x224)])[_0x2edc69(0x1c8)]())!==ACTION_HASH){$(_0x2edc69(0x1ec))[_0x2edc69(0x299)]=_0x2edc69(0x1a8),_0x365133[_0x2edc69(0x224)]['value']='',_0x365133['pin'][_0x2edc69(0x190)]();return;}if(_0x596e81[_0x2edc69(0x1f7)]){const _0x62bc8f=_0x596e81[_0x2edc69(0x1f7)](_0x21cffd);if(_0x62bc8f){$(_0x2edc69(0x1ec))[_0x2edc69(0x299)]=_0x62bc8f;return;}}delete _0x21cffd[_0x2edc69(0x224)],closeModal(_0x21cffd);}_0x2e952f[_0x1e0468(0x1f6)]=_0x42e298,$(_0x1e0468(0x24c))[_0x1e0468(0x1f6)]=()=>closeModal(null),modalEl[_0x1e0468(0x1f6)]=_0x63b78c=>{const _0x3c599f=_0x1e0468;if(_0x63b78c[_0x3c599f(0x1fa)]===modalEl)closeModal(null);},_0x29a83a[_0x1e0468(0x1e1)]=_0x48c2c2=>{const _0x4ed683=_0x1e0468;_0x48c2c2[_0x4ed683(0x19e)]===_0x4ed683(0x2a5)&&(_0x48c2c2[_0x4ed683(0x1fc)](),_0x42e298());if(_0x48c2c2['key']===_0x4ed683(0x239))closeModal(null);},modalEl[_0x1e0468(0x219)][_0x1e0468(0x20f)](_0x1e0468(0x198));const _0x539f3e=Object[_0x1e0468(0x223)](_0x365133)[0x0];if(_0x539f3e)setTimeout(()=>_0x365133[_0x539f3e][_0x1e0468(0x190)](),0x32);});}document[_0x3bb9ed(0x26a)]('keydown',_0x189a39=>{const _0x4f90bf=_0x3bb9ed;if(_0x189a39[_0x4f90bf(0x19e)]===_0x4f90bf(0x239)&&modalResolve)closeModal(null);});const firebaseConfig={'apiKey':_0x3bb9ed(0x2a7),'authDomain':_0x3bb9ed(0x24e),'databaseURL':'https://mohamedalsmary-8f00b-default-rtdb.firebaseio.com','projectId':_0x3bb9ed(0x213),'storageBucket':_0x3bb9ed(0x1e3),'messagingSenderId':_0x3bb9ed(0x295),'appId':_0x3bb9ed(0x29c)};let firebaseEnabled=![],baseRef=null,itemsRef=null,fundsRef=null,connected=![],itemsReady=![],fundsReady=![],offlineTimer=null;const syncStatusEl=$(_0x3bb9ed(0x1f9)),LS_EXP=_0x3bb9ed(0x293),LS_FUNDS=_0x3bb9ed(0x23d),LS_MIG='mazen_migrated_v1',MAX_AMOUNT=0x989680,PAGE_SIZE=0x32;let visibleCount=PAGE_SIZE;function setSyncStatus(_0x5eba36){const _0x3b5877=_0x3bb9ed,_0x2b26d2={'connecting':_0x3b5877(0x1a4),'synced':_0x3b5877(0x20d),'error':'⚠\x20غير\x20متصل\x20—\x20يعمل\x20محلياً'};syncStatusEl[_0x3b5877(0x2a1)]=_0x3b5877(0x20a)+_0x5eba36,syncStatusEl[_0x3b5877(0x299)]=_0x2b26d2[_0x5eba36]||_0x2b26d2[_0x3b5877(0x196)];}function updateSync(){const _0x4466e5=_0x3bb9ed;clearTimeout(offlineTimer);if(!firebaseEnabled){setSyncStatus(_0x4466e5(0x1af));return;}if(connected){setSyncStatus(itemsReady&&fundsReady?'synced':_0x4466e5(0x196));return;}setSyncStatus(_0x4466e5(0x196)),offlineTimer=setTimeout(()=>{const _0x2eb3f7=_0x4466e5;if(!connected)setSyncStatus(_0x2eb3f7(0x1af));},0x1388);}function loadLS(_0x5d69dd){const _0x12651b=_0x3bb9ed;try{const _0x3893f1=JSON[_0x12651b(0x1ee)](localStorage[_0x12651b(0x279)](_0x5d69dd));return Array[_0x12651b(0x244)](_0x3893f1)?_0x3893f1:[];}catch(_0x5d42d4){return[];}}function lsSave(){const _0x22828e=_0x3bb9ed;try{localStorage[_0x22828e(0x1d6)](LS_EXP,JSON[_0x22828e(0x280)](expenses)),localStorage[_0x22828e(0x1d6)](LS_FUNDS,JSON[_0x22828e(0x280)](funds));}catch(_0x4e0e8a){}}function fbErr(){const _0x4f8b64=_0x3bb9ed;setSyncStatus(_0x4f8b64(0x1af));}function snapToList(_0x3da61d){const _0x2c6ef2=_0x3bb9ed,_0x47b831=_0x3da61d[_0x2c6ef2(0x1ef)]()||{};return Object[_0x2c6ef2(0x223)](_0x47b831)[_0x2c6ef2(0x1aa)](_0x40a330=>Object[_0x2c6ef2(0x194)]({'id':_0x40a330},_0x47b831[_0x40a330]))[_0x2c6ef2(0x1cc)](_0x98b8b=>_0x98b8b&&typeof _0x98b8b[_0x2c6ef2(0x260)]==='number'&&isFinite(_0x98b8b[_0x2c6ef2(0x260)]))[_0x2c6ef2(0x236)]((_0x542b8f,_0x525048)=>(_0x525048[_0x2c6ef2(0x28b)]||0x0)-(_0x542b8f['createdAt']||0x0));}function refreshAll(){const _0x4c84c6=_0x3bb9ed;$('todayDate')[_0x4c84c6(0x299)]=formatDateToday(),updateTotal(),renderSummary(),renderTodaySummary(),renderFunds(),renderStats();}function migrateLegacy(){const _0x51b443=_0x3bb9ed;let _0x1dea10=![];try{_0x1dea10=localStorage[_0x51b443(0x279)](LS_MIG)==='1';}catch(_0x31c525){}if(_0x1dea10)return Promise[_0x51b443(0x1de)]();return baseRef[_0x51b443(0x233)](_0x51b443(0x199))[_0x51b443(0x1c1)](_0x4e5453=>{const _0x5d3951=_0x51b443,_0x3ccf91=_0x4e5453[_0x5d3951(0x1ef)]()||{},_0xc89adb={};Object[_0x5d3951(0x223)](_0x3ccf91)[_0x5d3951(0x23f)](_0x30aa47=>{const _0x17d193=_0x5d3951;if(_0x30aa47===_0x17d193(0x1c4)||_0x30aa47===_0x17d193(0x22d))return;const _0x3dff70=_0x3ccf91[_0x30aa47];_0x3dff70&&typeof _0x3dff70===_0x17d193(0x27a)&&typeof _0x3dff70[_0x17d193(0x260)]===_0x17d193(0x285)&&(_0xc89adb[_0x17d193(0x276)+_0x30aa47]=_0x3dff70,_0xc89adb[_0x30aa47]=null);});if(Object['keys'](_0xc89adb)[_0x5d3951(0x254)])return baseRef['update'](_0xc89adb);})[_0x51b443(0x1c1)](()=>{const _0x26b2d5=_0x51b443;try{localStorage[_0x26b2d5(0x1d6)](LS_MIG,'1');}catch(_0x3b4fb1){}})['catch'](()=>{});}function initFirebase(){const _0x5c2167=_0x3bb9ed;if(typeof firebase===_0x5c2167(0x235)){setSyncStatus(_0x5c2167(0x1af));return;}try{firebase[_0x5c2167(0x1c3)](firebaseConfig);const _0x16ce2a=firebase['database']();baseRef=_0x16ce2a['ref']('expensesMazenJabal'),itemsRef=baseRef['child'](_0x5c2167(0x1c4)),fundsRef=baseRef[_0x5c2167(0x212)](_0x5c2167(0x22d)),firebaseEnabled=!![],updateSync(),_0x16ce2a[_0x5c2167(0x29b)](_0x5c2167(0x253))['on'](_0x5c2167(0x199),_0x3837c8=>{const _0x5daec7=_0x5c2167;connected=_0x3837c8[_0x5daec7(0x1ef)]()===!![],updateSync();});function _0x10da1d(){const _0x3a5660=_0x5c2167;migrateLegacy()[_0x3a5660(0x1c1)](()=>{const _0x524b48=_0x3a5660;itemsRef['on'](_0x524b48(0x199),_0x5153a7=>{expenses=snapToList(_0x5153a7),itemsReady=!![],lsSave(),updateSync(),refreshAll();},fbErr),fundsRef['on'](_0x524b48(0x199),_0x198546=>{funds=snapToList(_0x198546),fundsReady=!![],lsSave(),updateSync(),refreshAll();},fbErr);});}firebase[_0x5c2167(0x251)]()[_0x5c2167(0x281)]()[_0x5c2167(0x1c1)](_0x10da1d)[_0x5c2167(0x1b1)](_0x10da1d);}catch(_0x711c28){firebaseEnabled=![],setSyncStatus(_0x5c2167(0x1af));}}function refOf(_0x1868f2){const _0x41514c=_0x3bb9ed;return _0x1868f2===_0x41514c(0x22d)?fundsRef:itemsRef;}function newId(_0x2d8c5c){const _0x14cfe0=_0x3bb9ed,_0xd13289=firebaseEnabled?refOf(_0x2d8c5c):null;return _0xd13289?_0xd13289[_0x14cfe0(0x25e)]()[_0x14cfe0(0x19e)]:'e'+Date[_0x14cfe0(0x26d)]()+Math[_0x14cfe0(0x1e2)](Math['random']()*0x186a0);}function rollbackAdd(_0x7e7422,_0x45e9a0){const _0x3d5761=_0x3bb9ed;if(_0x7e7422===_0x3d5761(0x22d))funds=funds['filter'](_0x26f569=>_0x26f569['id']!==_0x45e9a0);else expenses=expenses[_0x3d5761(0x1cc)](_0x530d71=>_0x530d71['id']!==_0x45e9a0);lsSave(),refreshAll();}function persistAdd(_0x4cb5dc,_0x57ad3e){const _0x1b284b=_0x3bb9ed;lsSave();if(!firebaseEnabled)return;refOf(_0x4cb5dc)['child'](_0x57ad3e['id'])['set'](_0x57ad3e)[_0x1b284b(0x1b1)](()=>{rollbackAdd(_0x4cb5dc,_0x57ad3e['id']),fbErr(),showToast('تعذّر\x20الحفظ\x20—\x20لم\x20تُسجَّل\x20العملية',!![]);});}function persistUpdate(_0x5a9867,_0x44587d,_0x38ed5f){const _0x3de2e1=_0x3bb9ed;lsSave();if(!firebaseEnabled)return;refOf(_0x5a9867)[_0x3de2e1(0x212)](_0x44587d)[_0x3de2e1(0x277)](_0x38ed5f)['catch'](()=>{const _0x52d51f=_0x3de2e1;fbErr(),showToast(_0x52d51f(0x20e),!![]);});}function persistRemove(_0x35a981,_0x67a6c5){const _0x21369d=_0x3bb9ed;lsSave();if(!firebaseEnabled)return;refOf(_0x35a981)[_0x21369d(0x212)](_0x67a6c5)[_0x21369d(0x20f)]()[_0x21369d(0x1b1)](()=>{const _0x41d220=_0x21369d;fbErr(),showToast(_0x41d220(0x26c),!![]);});}let expenses=loadLS(LS_EXP),funds=loadLS(LS_FUNDS);const dayNames=[_0x3bb9ed(0x226),_0x3bb9ed(0x1e6),_0x3bb9ed(0x1a7),'الأربعاء',_0x3bb9ed(0x25f),_0x3bb9ed(0x21e),_0x3bb9ed(0x22e)],monthNames=[_0x3bb9ed(0x256),_0x3bb9ed(0x25d),_0x3bb9ed(0x286),_0x3bb9ed(0x23b),_0x3bb9ed(0x1d7),'يونيو',_0x3bb9ed(0x26b),_0x3bb9ed(0x1b7),_0x3bb9ed(0x23a),_0x3bb9ed(0x210),'نوفمبر',_0x3bb9ed(0x1ae)];function rp(_0x45c6ef){const _0x2b0c9d=_0x3bb9ed,_0x44fc43=new Date((_0x45c6ef||new Date())[_0x2b0c9d(0x220)]()+0x3*0xe10*0x3e8);return{'y':_0x44fc43['getUTCFullYear'](),'m':_0x44fc43[_0x2b0c9d(0x249)](),'d':_0x44fc43[_0x2b0c9d(0x1e7)](),'w':_0x44fc43[_0x2b0c9d(0x195)]()};}function formatDateToday(){const _0x4195ee=rp();return dayNames[_0x4195ee['w']]+'\x20'+_0x4195ee['d']+'\x20'+monthNames[_0x4195ee['m']]+'\x20'+_0x4195ee['y']+'م';}const getDayName=_0x2e05ea=>dayNames[_0x2e05ea['w']],getDateStr=_0x470b2a=>_0x470b2a['d']+'/'+(_0x470b2a['m']+0x1)+'/'+_0x470b2a['y'],getDateKey=_0x5d012c=>_0x5d012c['y']+'-'+_0x5d012c['m']+'-'+_0x5d012c['d'];function parseAmount(_0x5b735b){const _0x58fc98=_0x3bb9ed;_0x5b735b=String(_0x5b735b==null?'':_0x5b735b)[_0x58fc98(0x1b4)](/[٠-٩]/g,_0x1e32dd=>_0x58fc98(0x1d2)[_0x58fc98(0x272)](_0x1e32dd))[_0x58fc98(0x1b4)](/[۰-۹]/g,_0x594174=>_0x58fc98(0x29e)[_0x58fc98(0x272)](_0x594174))[_0x58fc98(0x1b4)](/[٫,،]/g,'.')['replace'](/\s/g,'');if(!/^\d*\.?\d+$|^\d+\.?$/[_0x58fc98(0x284)](_0x5b735b))return NaN;const _0x31d39c=parseFloat(_0x5b735b);return isFinite(_0x31d39c)?Math['round'](_0x31d39c*0x64)/0x64:NaN;}function validAmount(_0x13145d){return isFinite(_0x13145d)&&_0x13145d>0x0&&_0x13145d<=MAX_AMOUNT;}function cleanCategory(_0x588ef1){const _0x5a002f=_0x3bb9ed;return String(_0x588ef1||'')[_0x5a002f(0x1c8)]()[_0x5a002f(0x192)](0x0,0x28)||_0x5a002f(0x230);}function _0x9dc4(){const _0x1a3c98=['2kRyUDIW2zhySsdyP9Me2k3ySnMb','BM93','jMX0oW','DMLZAwjSzq','2kFzHnMg2yJyUq','mZCWodiXB0HXtMvT','Aw5KzxHpzG','pc9ZCgfUpGOGicaGicaGidXZCgfUignSyxnZpsjJzwXSlwnHDgvNB3j5iJ4','WRSG2kJzGTMk2yxyQsa','CMvTB3zLsxrLBq','AxrLBxmV','DxbKyxrL','2k3zGDI4','z2v0sxrLBq','B2jQzwn0','mte1mZmYohjxtvrXta','phrYpJX0zd4','y2f0zwDVCNLjBNb1Da','2kRyUDIV2yRzHcdzHDIO2ytyUIdyP9Me2kpzHDMi2kFzHa','BNvTzxjPyW','C3rYAw5NAwz5','C2LNBKLUqw5VBNLTB3vZBhK','2kRyUDIV2yRzHcdyP9Me2yxyTDIX2yJzGq','2kFzHnMf2kRyQnMc2yOG','DgvZDa','BNvTyMvY','2yxyP9IX2lm','ntm3nJC0ouH0t2riCa','C2HVDW','mJvKy2y5odrJzda0otu5mtfKodzImwiXzdLKmdC1odKWowe5mde4zJqXzdvLywmYnZG2ytyWnJy1n2rLytu4na','BhrY','y3jLyxrLzef0','re9nq29UDgvUDeXVywrLza','2kxyTTIN2yhyQq','zgf0yxnLDa','inIX2yRyP9Mepc9ZCgfUpGOGicaGicaGidXZCgfUpTIL2kZzHDIN2ytzIIdyP9Me2yxyTDIX2yJzGDIN2kO6ia','inIX2yRyP9MeinMf2yyG2kFzHnIJ2yxzInIN2ytyNW','2yxyQnMe2lOG2lRzITIXinI12k3zITIT','pc90zd48Dgq+','zxHWzw5ZzxnFBwf6zw5FDJe','pc9ZCgfUpGOGicaGicaGidXZCgfUignSyxnZpsjJzwXSlwrHEsi+','mta3mJKXotq5mZC0ma','2kFzHnMf2kJzHnI6','ntqXoteYvNvcDxvz','i2uWztzLyq','Dgv4DenVBNrLBNq','pgrPDIbJBgfZCZ0Izw1WDhKTBxnNiJ48C3bHBIbJBgfZCZ0Izw1WDhKTAwnVBIi+8j+BKJWVC3bHBJ7zHnINinIQ2yJyRnIVinMf2ltyQTIX2yRyP9IQinIN2ytzITMi2yuG2kJyUDIVpc9KAxy+','CMvM','mtOXmdCYote5ndKZnZqWoNDLyJPLy2m1zJzKmZfHnZHImMvLzJGYyZq5','Dg9HC3q','27dBSDUY27pBTnU127BBT9U427K','ntyYmtvgsMDyvfC','BwvZC2fNzq','y2XHC3noyw1L','Bwf6zw5FDw5SB2nRzwrFyxq','2k3ySnMbinMf2kJzHnI6','zNvUzhnmAxn0','rw50zxi','2kFzHnIQ2kFySDMk2k4','quL6yvn5qKPYCJv6t3LcqxLqAKvnodjZtwe4EfCWnvDPwwD4BtzJ','pc9ZCgfUpGOGicaGicaGidWVzgL2pG','2kFzHnI52yByTDIXinMe2yuG2yRyUDIVinMf2yJyRnMi2k/yP9Ml','yM9KEq','pc9ZCgfUpGOGicaGicaGicaGphnWyw4Gy2XHC3m9iMnLBgWTy2f0zwDVCNKIpG','zM9JDxm','Bg9JA092zxjSyxK','C2XPy2u','2kpyTTMbinIJ2yxzInIN2ytyP9MlinMe2ytyQnIV2ke','yxnZAwDU','z2v0vvrdrgf5','y29UBMvJDgLUzW','cIaGicaGidXOmt7zHDI12lhzInMb2kFyQIdzHDIN2llzHIdyRnIO2yq8l2GXpGOGicaGica8zgL2ignSyxnZpsjWlwrHDguIpG','AgLKzgvU','DMfSDwu','phnWyw4Gy2XHC3m9iMnLBgWTywn0Aw9UCYi+cIaGicaGidXIDxr0B24Gy2XHC3m9iMnLBgWTzwrPDciGzgf0ys1Hy3q9iMvKAxqIigrHDgeTA2LUzd0I','iIbHCMLHlwXHyMvSpslyQTI52k/zITMeiJ7INi48l2j1DhrVBJ4kicaGicaGpgj1DhrVBIbJBgfZCZ0Iy2vSBc1KzwXLDguIigrHDgeTywn0psjKzwWIigrHDgeTA2LUzd0I','2kRzHsdyP9Me2k3ySnMb','Aw5WDxq','A2v5','2kxyTTIN2yhyQsa','ChjPBNrbCMvH','Dg9Wq2f0zwDVCNK','2kFzHnIX2ylzHsdyP9Me2lpySDMk','jMD0oW','2kZyP9IX2yOG2kFzHnIN2kRyTDIN2yqG2kJyP9Me2yxySTIN2yxzHTIPlI4U','phrYpJX0zcbJB2XZCgfUpsi0iJ7zHnINinIQ2yJyRnIVinIJ2yxzInIN2yqG2yxyTTIN2yhyQtWVDgq+pc90CJ4','D2LKDgG','2kFzHnIR2ytyP9IR2kFyOq','2kFzHnIX2ylzHsdyP9Me2lpySDMkinI62yRySsdyTDIT2yRyRq','zg93BMXVywq','BwfW','nfbTCgPRyG','2k3ySnMbimkR','nwzLmdzMm2i2yti2mJKWm2q0mJDMotu5ndiYzMy3yMjKzde4mJuWyZe2mti5otnJzgi3mJa1nJq5zdLHmgzIzq','2k/zITIZ2yxyQnIX','zxjYB3i','cIaGicaGidXKAxyGy2XHC3m9iNn1Bw1HCNKTCM93iJ4kicaGicaGica8C3bHBIbJBgfZCZ0Iy2vSBc1HBw91BNqIpG','y2f0y2G','Bwf4tgvUz3rO','yxv0B2nVBxbSzxrL','CMvWBgfJzq','pc9ZCgfUpGOGicaGicaGia','zNjVBq','2kpyUTIZ2lFySW','ChjVz3jLC3nuzxH0','inIX2yRyP9Me2j8','cIaGicaGidWVzgL2pG','zgLZCgXHEq','igXVDW','C3vTBwfYEuXPC3q','z3jLzw4','C2L6zq','zgf0zvn0CG','DgHLBG','2k3ySnMb','Aw5PDgLHBgL6zufWCa','AxrLBxm','Dg90ywXbBw91BNq','inIX2yRyP9Me','yM9YzgvYq29SB3i','DhjPBq','cIaGicaGicaGpgrPDIbJBgfZCZ0IDg9KyxKTCM93iJ4kicaGicaGicaGidXZCgfUignSyxnZpsjJzwXSlwfTB3vUDci+','zgf0ywjHC2u','inMf2yyG','zMLSDgvY','CgfNzxnOB3C','CMv2B2TLt2jQzwn0vvjm','Dg9tDhjPBMC','2kRzHsdyPDI22kFzGDIPinIN2ytzHDI12lhzInMbiokCKW','pc90yM9KEt48l3rHyMXLpG','2AdzODMI2ApzPnML2ABzP9MO2AK','DMLZAwjPBgL0EwnOyw5Nzq','2k3ySnMbinMf2kJzHnI6icS','iIbHCMLHlwXHyMvSpslyRDIW2yeIpSoxpc9IDxr0B24+cIaGica8l3nWyw4+','C2v0sxrLBq','2yxyP9Mk2yG','z2v0rwXLBwvUDej5swq','2yxyRDIN2yJzHnIN2kOG2ypyQ9Mk2lhyQDIminIN2yByQTI42leG','jNf1B3q7','B25SAw5L','zgf5','Bg9JA2vK','CMvZB2X2zq','2kRzHsdyP9Me2kRyUDIV2yRzHcdINjm','y2f0','B25RzxLKB3DU','zMXVB3i','Bw9Oyw1LzgfSC21HCNKTogyWmgiUzMLYzwjHC2vZDg9YywDLlMfWCa','zw5JB2rL','zwrPDa','2kFzHnIN2kVzHTMk2yy','z2v0vvrdrgf0zq','Dg9gAxHLza','jsdcTYdyTDMp2lhzGsa','y2XPy2S','CM91BMq','Bw9KywXfCNjVCG','zMLLBgrZ','CgfYC2u','DMfS','AhjLzG','jMfTCdS','C2v0qxr0CMLIDxrL','2yxyRDIN2yJzHnIN2kOG2ypyQ9Mk2lhyQDIminIN2yByQTI42leGmZaG2kVyP9Mg2yRyQq','Aw5Uzxjive1m','i2mWmZKYyG','B25JBgLJAW','DMfSAwrHDgu','2kpzHDMi2kFzHcdzHDI22kFzGDIP','C3LUy1n0yxr1CW','DgfYz2v0','pgj1DhrVBIbJBgfZCZ0IBw9Yzs1IDg4IigrHDgeTywn0psjTB3jLiJ7yUDIX2lyG2kFzHnMf2llzITIVicG','ChjLDMvUDerLzMf1Bhq','AM9PBG','Bw9KywWTAw5WDxq','2kRyO9Md2yRyRW','2kFzHnMk2yJzHq','inIR2kFzHTMk2kK','jImZotS','Dg9Nz2XL','zgf0zuTLEq','DMLZAwjPBgL0Evn0yxrL','Bg9JA0LUChv0','Bwf4BgvUz3rO','pgrPDIbJBgfZCZ0Izw1WDhKTBxnNiJ48C3bHBIbJBgfZCZ0Izw1WDhKTAwnVBIi+8j+tIZWVC3bHBJ7zHnINinIQ2yJyRnIVinMf2lxySDMi2yhyP9IQinMf2lpyRnMe2kKG2kJyUDIVpc9KAxy+','ndCXmtuZAM5eD3fb','C3LUyY1ZDgf0DxmG','zNvUzhnjBNb1Da','yxbWzw5Kq2HPBgq','4PYtinMf2kRySTIN2yxzHIdzHDI5inIS2yxzITI5inIN2ytzHDIZ2kRyRTIV2yxzITMg','2kRyUDIW2zhySsdyRDMb2lGG2kFzHnIQ2lNyR9Mk2yq','CMvTB3zL','2kpzG9IQ2yJyQnIX','A2v5zg93BG','y2HPBgq','Bw9Oyw1LzgfSC21HCNKTogyWmgi','DgL0Bgu','y3jLyxrLt2jQzwn0vvjm','BM9Uzq','Bw9Yzq','mZzoDNvXq1u','y2XHC3nmAxn0','zgLZywjSzwq','y3jLyxrLrwXLBwvUDa','BMvNyxrPDMu','CMvKDwnL','2kFzHnIS2yxyUDIP','ywrK','z2v0vgLTzq','pc90zd48l3rYpG','CgfZC3DVCMq','A2v5CW','CgLU','zxHWzw5ZzxnFBwf6zw5FAMfIywWUy3n2','2kFzHnIJ2k3yRW','inIX2yRyP9Mepc9ZCgfUpGOGicaGicaGidXZCgfUpTIN2ytzHDIQ2kJzGTMkoIa','mc4WmcdySDMk2kFzHa','ignYAxrPy2fS','Bg9JA0vYCM9Y','C3r5Bgu','phrYpJX0zcbJB2XZCgfUpsi1iJ7zHnINinIQ2yJyRnIVinMf2lxySDMi2yhyP9IQpc90zd48l3rYpG','zNvUzhm','2kFzHnIZ2kJyQG','ChjVz3jLC3ncyxi','2kJyR9Mi2yyG2kRyTDMg2yRzGq','zgfUz2vY','zgvJAw1HBa','B25Jzq','zNvUzhnbBw91BNq','Dw5KzwzPBMvK','C29YDa','Dg9KyxLmAxn0','Bw9KywXgAwvSzhm','rxnJyxbL','2lpyQnIQ2yxyQnIX','2kpyQnIX2yRzHa','Bw9KywXpAW','zNvUzhnFBwf6zw5FDJe','pc9KAxy+cIaGicaGidXKAxyGy2XHC3m9iNaTC3vTiJ4kicaGicaGica8C3bHBJ7yPDIS2yxyP9Me2yOG2kFzHnIJ2yxzInIN2yq6ia','zM9YrwfJAa','inMf2kRyQnMc2yRyQsK8l2j1DhrVBJ4','zMLUza','y2XVC2vZDa','nduWqw92sxPS','AxnbCNjHEq','phnWyw4Gy2XHC3m9iMn1CNjLBMn5iJ7ySDMk2kFzHdWVC3bHBJ4','pc9ZCgfUpGOGicaGicaGidXZCgfUignSyxnZpsjJzwXSlwrHDguIpG','y2f0zwDVCNK','2k3ySnMbinMf2lxySDMi2ye','z2v0vvrdtw9UDgG','2kFzHnI12yBzGq','2yxyTDIX2yJzGq','Bw9KywXdyw5JzwW','Bw9KywWTzMLLBgq','Bw9Oyw1LzgfSC21HCNKTogyWmgiUzMLYzwjHC2vHChaUy29T','inIX2yRyP9Mepc9ZCgfUpGOGicaGica8l2rPDJ4kicaGicaGpgGYpTIN2ytzHDI12lhzInMb2kFyQJWVAdi+cIaGicaGidX0ywjSzt48DgHLywq+phrYpJX0Ad4Jpc90Ad48DgG+2kFzHnI12yBzGtWVDgG+phrOpTIN2ytzHDIO2ytyUIaO2lhzITIN2yqPpc90Ad48DgG+2kFzHnMk2yJzHtWVDgG+phrOpTIN2ytyQTIN2lhzITIUpc90Ad48l3rYpJWVDgHLywq+cIaGicaGidX0yM9KEt4','ChjPBNq','yxv0Aa','2kRyO9Md2yRyRYdyPDI22kFzGDIPinIN2ytyO9Mf2yJyP9Me','lMLUzM8Vy29UBMvJDgvK','BgvUz3rO','Bg9JA0j0BG','2yRzHTIN2yRySq','y29UDgfPBNm','mteWugPACMHp','2kFyRTIQ2leGWQVyRDMb2lGG2ypzGcbqreBcUYdzHDMginMg2kFzGDIW2kKG2kFzHnI32kJyP9I52kK','Bw9KywXnC2C','Dw5ZAgLMDa','igX0CG','2yhyQnIX2kFzITIX','ChvZAa','2kFzHnIU2yxzITIZ','yw1VDw50','mtuYndyZCKfLEhzM','BgfIzwW','zxjY','Dgv4Da','yw1VDw50sw5WDxq','CgfKu3rHCNq','lMnHDc1JAgLW','Aw5WDxrTB2rL','Cg93','ywrKrxzLBNrmAxn0zw5LCG','2yRzInMe2yRzIa'];_0x9dc4=function(){return _0x1a3c98;};return _0x9dc4();}const sumOf=_0x934127=>_0x934127[_0x3bb9ed(0x21d)]((_0x580af6,_0x3f7ccc)=>_0x580af6+Math[_0x3bb9ed(0x1eb)](_0x3f7ccc[_0x3bb9ed(0x260)]*0x64),0x0)/0x64;function money(_0x353a31){const _0x38b807=_0x3bb9ed;return(Math[_0x38b807(0x1eb)](_0x353a31*0x64)/0x64)[_0x38b807(0x1e8)](0x2);}let toastTimer=null;function showToast(_0x5a8134,_0x129a7d){const _0x22c88b=_0x3bb9ed,_0x29e680=$(_0x22c88b(0x29d));_0x29e680[_0x22c88b(0x299)]=_0x5a8134,_0x29e680[_0x22c88b(0x219)][_0x22c88b(0x203)](_0x22c88b(0x263),!!_0x129a7d),_0x29e680[_0x22c88b(0x219)][_0x22c88b(0x21f)](_0x22c88b(0x288)),clearTimeout(toastTimer),toastTimer=setTimeout(()=>_0x29e680[_0x22c88b(0x219)][_0x22c88b(0x20f)](_0x22c88b(0x288)),_0x129a7d?0xbb8:0x708);}function actionButtons(_0xa5aa30,_0x3e2092){const _0xffcf44=_0x3bb9ed;return _0xffcf44(0x19a)+_0xa5aa30+'\x22\x20data-id=\x22'+esc(_0x3e2092)+_0xffcf44(0x19b)+_0xa5aa30+'\x22\x20data-id=\x22'+esc(_0x3e2092)+_0xffcf44(0x1d5);}function renderSummary(){const _0x38be2f=_0x3bb9ed,_0xa6d993=$(_0x38be2f(0x1bd));if(expenses[_0x38be2f(0x254)]===0x0){_0xa6d993['innerHTML']=_0x38be2f(0x208);return;}const _0xc5a05=expenses[_0x38be2f(0x192)](0x0,visibleCount);let _0x53d8e6=_0xc5a05[_0x38be2f(0x1aa)](_0x295716=>_0x38be2f(0x1b0)+money(_0x295716[_0x38be2f(0x260)])+_0x38be2f(0x294)+esc(_0x295716[_0x38be2f(0x1dc)])+_0x38be2f(0x246)+esc(_0x295716['dateStr'])+_0x38be2f(0x273)+esc(_0x295716[_0x38be2f(0x247)])+_0x38be2f(0x1b5)+actionButtons('items',_0x295716['id'])+'\x0a\x20\x20\x20\x20\x20\x20</div>')[_0x38be2f(0x1fd)]('');const _0x3e79c7=expenses[_0x38be2f(0x254)]-_0xc5a05[_0x38be2f(0x254)];if(_0x3e79c7>0x0)_0x53d8e6+=_0x38be2f(0x1fb)+_0x3e79c7+_0x38be2f(0x240);_0xa6d993[_0x38be2f(0x1f4)]=_0x53d8e6;}function renderTodaySummary(){const _0x538351=_0x3bb9ed,_0x4d1b9e=$(_0x538351(0x237)),_0x373567=getDateKey(rp()),_0x215310=expenses[_0x538351(0x1cc)](_0x5c1361=>_0x5c1361[_0x538351(0x204)]===_0x373567);_0x215310[_0x538351(0x254)]===0x0?_0x4d1b9e['innerHTML']=_0x538351(0x29a):_0x4d1b9e[_0x538351(0x1f4)]=_0x215310[_0x538351(0x1aa)](_0x21aa1e=>_0x538351(0x1c9)+money(_0x21aa1e[_0x538351(0x260)])+_0x538351(0x18f)+esc(_0x21aa1e[_0x538351(0x247)])+_0x538351(0x18c))['join'](''),$('todayTotal')['textContent']=money(sumOf(_0x215310))+_0x538351(0x1c6);}function updateTotal(){const _0x21025c=_0x3bb9ed,_0x28de16=sumOf(expenses),_0x180cdc=sumOf(funds),_0x264ab8=Math[_0x21025c(0x1eb)]((_0x180cdc-_0x28de16)*0x64)/0x64,_0x3c394b=_0x21025c(0x245);$(_0x21025c(0x234))[_0x21025c(0x1f4)]=money(_0x180cdc)+_0x3c394b,$(_0x21025c(0x1c5))['innerHTML']=money(_0x28de16)+_0x3c394b;const _0x348df7=$('remainingAmount');_0x348df7[_0x21025c(0x1f4)]=money(_0x264ab8)+_0x3c394b,_0x348df7[_0x21025c(0x219)]['toggle'](_0x21025c(0x21c),_0x264ab8<0x0);const _0xc23a11=$(_0x21025c(0x22f)),_0x4d2384=$(_0x21025c(0x1b8)),_0x51e0b7=_0x180cdc>0x0?Math['max'](0x0,Math['min'](0x64,_0x264ab8/_0x180cdc*0x64)):0x0;_0xc23a11['style'][_0x21025c(0x1a6)]=_0x51e0b7+'%',_0xc23a11[_0x21025c(0x2a1)]='progress-bar'+(_0x51e0b7<0x14?_0x21025c(0x229):_0x51e0b7<0x28?_0x21025c(0x1bc):''),_0x4d2384[_0x21025c(0x299)]=_0x180cdc>0x0?_0x21025c(0x283)+Math[_0x21025c(0x1eb)](_0x51e0b7)+_0x21025c(0x1e9)+money(_0x28de16)+_0x21025c(0x1cb)+money(_0x180cdc):_0x21025c(0x193);}function renderStats(){const _0x5c4c3f=_0x3bb9ed,_0x26f114=$(_0x5c4c3f(0x1a1)),_0x2a9f1c=$('dailyAvg');if(!expenses[_0x5c4c3f(0x254)]){_0x26f114['textContent']='—',_0x2a9f1c[_0x5c4c3f(0x299)]=_0x5c4c3f(0x228);return;}const _0x4f921c={};expenses[_0x5c4c3f(0x23f)](_0x113c15=>{const _0x218c88=_0x5c4c3f;_0x4f921c[_0x113c15[_0x218c88(0x247)]]=(_0x4f921c[_0x113c15[_0x218c88(0x247)]]||0x0)+Math[_0x218c88(0x1eb)](_0x113c15[_0x218c88(0x260)]*0x64);});let _0x2bbadf='—',_0x512cfc=0x0;Object[_0x5c4c3f(0x223)](_0x4f921c)['forEach'](_0x2c1b87=>{_0x4f921c[_0x2c1b87]>_0x512cfc&&(_0x512cfc=_0x4f921c[_0x2c1b87],_0x2bbadf=_0x2c1b87);}),_0x26f114[_0x5c4c3f(0x299)]=_0x2bbadf+(_0x512cfc>0x0?'\x20('+money(_0x512cfc/0x64)+')':'');const _0x52268f=new Set(expenses[_0x5c4c3f(0x1aa)](_0x404375=>_0x404375[_0x5c4c3f(0x204)]));_0x2a9f1c[_0x5c4c3f(0x299)]=money(_0x52268f[_0x5c4c3f(0x1bf)]>0x0?sumOf(expenses)/_0x52268f[_0x5c4c3f(0x1bf)]:0x0)+_0x5c4c3f(0x1c6);}function renderFunds(){const _0x5fba36=_0x3bb9ed,_0x5320e7=$(_0x5fba36(0x2a4));if(!funds[_0x5fba36(0x254)]){_0x5320e7['innerHTML']='';return;}_0x5320e7[_0x5fba36(0x1f4)]=funds[_0x5fba36(0x1aa)](_0x5ccb17=>'\x0a\x20\x20\x20\x20\x20\x20<div\x20class=\x22funds-row\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20<span\x20class=\x22cell-amount\x22>+'+money(_0x5ccb17[_0x5fba36(0x260)])+_0x5fba36(0x246)+esc(_0x5ccb17[_0x5fba36(0x1dc)])+'\x20'+esc(_0x5ccb17[_0x5fba36(0x1c0)])+_0x5fba36(0x1b5)+actionButtons(_0x5fba36(0x22d),_0x5ccb17['id'])+_0x5fba36(0x1ba))[_0x5fba36(0x1fd)]('');}function addExpense(){const _0x3199d3=_0x3bb9ed,_0xbc129e=$(_0x3199d3(0x265)),_0x2a4555=$(_0x3199d3(0x27d)),_0x2e29d2=parseAmount(_0xbc129e[_0x3199d3(0x199)]);if(!validAmount(_0x2e29d2)){_0xbc129e[_0x3199d3(0x190)](),_0xbc129e[_0x3199d3(0x22b)][_0x3199d3(0x1c7)]=_0x3199d3(0x1f5),setTimeout(()=>_0xbc129e[_0x3199d3(0x22b)][_0x3199d3(0x1c7)]=_0x3199d3(0x298),0x258);return;}const _0x4e41e8=rp(),_0x503867={'id':newId(_0x3199d3(0x1c4)),'amount':_0x2e29d2,'category':cleanCategory(_0x2a4555[_0x3199d3(0x199)]),'day':getDayName(_0x4e41e8),'dateStr':getDateStr(_0x4e41e8),'dateKey':getDateKey(_0x4e41e8),'createdAt':Date['now']()};expenses[_0x3199d3(0x25b)](_0x503867),persistAdd('items',_0x503867),refreshAll(),showToast(_0x3199d3(0x1d0)),_0xbc129e['value']='',_0x2a4555[_0x3199d3(0x199)]='',_0xbc129e[_0x3199d3(0x190)]();}async function editExpense(_0x1cb59a){const _0x33e09a=_0x3bb9ed,_0x3ce1f5=expenses[_0x33e09a(0x241)](_0x54a1b8=>_0x54a1b8['id']===_0x1cb59a);if(!_0x3ce1f5)return;const _0x4aa420=await openModal({'title':_0x33e09a(0x282),'fields':[{'key':_0x33e09a(0x260),'label':_0x33e09a(0x296),'value':_0x3ce1f5[_0x33e09a(0x260)],'ltr':!![],'inputmode':_0x33e09a(0x232)},{'key':_0x33e09a(0x247),'label':_0x33e09a(0x24a),'value':_0x3ce1f5['category'],'maxlength':0x28}],'pin':!![],'okText':_0x33e09a(0x278),'validate':_0x21fdbb=>validAmount(parseAmount(_0x21fdbb['amount']))?'':_0x33e09a(0x291)});if(!_0x4aa420)return;const _0x49e039=expenses['find'](_0x2b2042=>_0x2b2042['id']===_0x1cb59a);if(!_0x49e039){showToast(_0x33e09a(0x18d),!![]);return;}_0x49e039[_0x33e09a(0x260)]=parseAmount(_0x4aa420[_0x33e09a(0x260)]),_0x49e039[_0x33e09a(0x247)]=cleanCategory(_0x4aa420[_0x33e09a(0x247)]),persistUpdate('items',_0x1cb59a,{'amount':_0x49e039[_0x33e09a(0x260)],'category':_0x49e039['category']}),refreshAll(),showToast('تم\x20التعديل\x20✓');}async function deleteExpense(_0x2b329b){const _0x8b9b3e=_0x3bb9ed,_0xa5e6e1=expenses[_0x8b9b3e(0x241)](_0x277de8=>_0x277de8['id']===_0x2b329b);if(!_0xa5e6e1)return;const _0x1ff0d0=await openModal({'title':_0x8b9b3e(0x248),'danger':!![],'message':_0x8b9b3e(0x1ac)+_0xa5e6e1[_0x8b9b3e(0x247)]+_0x8b9b3e(0x274)+money(_0xa5e6e1['amount'])+_0x8b9b3e(0x1b9),'pin':!![],'okText':'حذف'});if(!_0x1ff0d0)return;expenses=expenses[_0x8b9b3e(0x1cc)](_0x8ad886=>_0x8ad886['id']!==_0x2b329b),persistRemove('items',_0x2b329b),refreshAll(),showToast(_0x8b9b3e(0x19c));}function toggleFundsForm(){const _0x286372=_0x3bb9ed,_0x5eca6a=$('fundsForm');_0x5eca6a[_0x286372(0x219)][_0x286372(0x203)](_0x286372(0x198));if(!_0x5eca6a[_0x286372(0x219)][_0x286372(0x257)]('hidden'))$(_0x286372(0x20b))['focus']();}async function addFunds(){const _0x1a72a2=_0x3bb9ed,_0x52ad0f=$('fundsInput'),_0x32fdbb=parseAmount(_0x52ad0f[_0x1a72a2(0x199)]);if(!validAmount(_0x32fdbb)){_0x52ad0f['focus'](),_0x52ad0f[_0x1a72a2(0x22b)][_0x1a72a2(0x1c7)]=_0x1a72a2(0x1f5),setTimeout(()=>_0x52ad0f[_0x1a72a2(0x22b)][_0x1a72a2(0x1c7)]=_0x1a72a2(0x298),0x258);return;}const _0x55722f=await openModal({'title':_0x1a72a2(0x252),'green':!![],'message':_0x1a72a2(0x19f)+money(_0x32fdbb)+'\x20ريال\x20إلى\x20الأموال','pin':!![],'okText':_0x1a72a2(0x28d)});if(!_0x55722f)return;const _0x5dc1fe=rp(),_0xbfb381={'id':newId(_0x1a72a2(0x22d)),'amount':_0x32fdbb,'day':getDayName(_0x5dc1fe),'dateStr':getDateStr(_0x5dc1fe),'dateKey':getDateKey(_0x5dc1fe),'createdAt':Date[_0x1a72a2(0x26d)]()};funds['unshift'](_0xbfb381),persistAdd(_0x1a72a2(0x22d),_0xbfb381),refreshAll(),showToast('تم\x20إضافة\x20الأموال\x20✓'),_0x52ad0f[_0x1a72a2(0x199)]='',$('fundsForm')[_0x1a72a2(0x219)][_0x1a72a2(0x21f)](_0x1a72a2(0x198));}async function editFunds(_0x15fce2){const _0x180804=_0x3bb9ed,_0x1c02b4=funds[_0x180804(0x241)](_0x3e675c=>_0x3e675c['id']===_0x15fce2);if(!_0x1c02b4)return;const _0x679445=await openModal({'title':_0x180804(0x27e),'fields':[{'key':_0x180804(0x260),'label':'المبلغ','value':_0x1c02b4['amount'],'ltr':!![],'inputmode':_0x180804(0x232)}],'pin':!![],'okText':_0x180804(0x278),'validate':_0x3ab2df=>validAmount(parseAmount(_0x3ab2df['amount']))?'':_0x180804(0x291)});if(!_0x679445)return;const _0x106ef9=funds[_0x180804(0x241)](_0x284397=>_0x284397['id']===_0x15fce2);if(!_0x106ef9){showToast(_0x180804(0x18d),!![]);return;}_0x106ef9['amount']=parseAmount(_0x679445[_0x180804(0x260)]),persistUpdate(_0x180804(0x22d),_0x15fce2,{'amount':_0x106ef9[_0x180804(0x260)]}),refreshAll(),showToast(_0x180804(0x1df));}async function deleteFunds(_0x58a579){const _0x2aba3c=_0x3bb9ed,_0x2d4d3d=funds[_0x2aba3c(0x241)](_0x1177a1=>_0x1177a1['id']===_0x58a579);if(!_0x2d4d3d)return;const _0x29f6f5=await openModal({'title':_0x2aba3c(0x2a3),'danger':!![],'message':_0x2aba3c(0x1d4)+money(_0x2d4d3d[_0x2aba3c(0x260)])+_0x2aba3c(0x290),'pin':!![],'okText':_0x2aba3c(0x1c2)});if(!_0x29f6f5)return;funds=funds['filter'](_0x36a00e=>_0x36a00e['id']!==_0x58a579),persistRemove('funds',_0x58a579),refreshAll(),showToast(_0x2aba3c(0x19c));}document['addEventListener'](_0x3bb9ed(0x1ea),_0x49312e=>{const _0x5801f4=_0x3bb9ed,_0x1ad1ce=_0x49312e[_0x5801f4(0x1fa)][_0x5801f4(0x242)](_0x5801f4(0x267));if(_0x1ad1ce){const _0x1587fe=$(_0x5801f4(0x27d));_0x1587fe[_0x5801f4(0x199)]=_0x1ad1ce[_0x5801f4(0x28e)][_0x5801f4(0x1e0)],_0x1587fe[_0x5801f4(0x190)]();return;}const _0x40b801=_0x49312e[_0x5801f4(0x1fa)][_0x5801f4(0x242)]('[data-act]');if(!_0x40b801)return;const {act:_0x5cb51c,kind:_0x35fa47,id:_0x433550}=_0x40b801[_0x5801f4(0x28e)];if(_0x5cb51c===_0x5801f4(0x217)){visibleCount+=PAGE_SIZE,renderSummary();return;}_0x35fa47==='funds'?_0x5cb51c==='edit'?editFunds(_0x433550):deleteFunds(_0x433550):_0x5cb51c===_0x5801f4(0x1e5)?editExpense(_0x433550):deleteExpense(_0x433550);}),$('amountInput')[_0x3bb9ed(0x26a)](_0x3bb9ed(0x211),_0x260324=>{const _0x9e80fe=_0x3bb9ed;_0x260324[_0x9e80fe(0x19e)]==='Enter'&&(_0x260324[_0x9e80fe(0x1fc)](),addExpense());}),$(_0x3bb9ed(0x20b))[_0x3bb9ed(0x26a)](_0x3bb9ed(0x211),_0x39aa02=>{const _0x4fcf69=_0x3bb9ed;_0x39aa02['key']===_0x4fcf69(0x2a5)&&(_0x39aa02[_0x4fcf69(0x1fc)](),addFunds());});let lastWake=0x0;function wake(){const _0x38d4ea=_0x3bb9ed,_0x427911=Date[_0x38d4ea(0x26d)]();if(_0x427911-lastWake<0x7d0)return;lastWake=_0x427911;try{if(firebaseEnabled)firebase[_0x38d4ea(0x1ca)]()['goOnline']();}catch(_0x338400){}refreshAll();}document['addEventListener'](_0x3bb9ed(0x1d3),()=>{const _0x44f266=_0x3bb9ed;if(document[_0x44f266(0x205)]===_0x44f266(0x26f))wake();}),window[_0x3bb9ed(0x26a)](_0x3bb9ed(0x1db),wake),window[_0x3bb9ed(0x26a)](_0x3bb9ed(0x1cd),wake);function exportPDF(){const _0x4fdb71=_0x3bb9ed,_0x171424=sumOf(expenses),_0x3b78e0=sumOf(funds),_0x3b78ce=expenses[_0x4fdb71(0x1aa)]((_0x25cedd,_0x3ae0c9)=>_0x4fdb71(0x27c)+(_0x3ae0c9+0x1)+_0x4fdb71(0x292)+esc(_0x25cedd[_0x4fdb71(0x247)])+_0x4fdb71(0x292)+money(_0x25cedd[_0x4fdb71(0x260)])+'</td><td>'+esc(_0x25cedd['day'])+_0x4fdb71(0x292)+esc(_0x25cedd[_0x4fdb71(0x1c0)])+_0x4fdb71(0x221))[_0x4fdb71(0x1fd)](''),_0x1433d2=funds[_0x4fdb71(0x1aa)]((_0x59a48b,_0x1c5e1b)=>_0x4fdb71(0x27c)+(_0x1c5e1b+0x1)+'</td><td>+'+money(_0x59a48b[_0x4fdb71(0x260)])+_0x4fdb71(0x292)+esc(_0x59a48b['day'])+_0x4fdb71(0x292)+esc(_0x59a48b['dateStr'])+'</td></tr>')[_0x4fdb71(0x1fd)]('');$(_0x4fdb71(0x1a0))[_0x4fdb71(0x1f4)]=_0x4fdb71(0x197)+esc(formatDateToday())+_0x4fdb71(0x23e)+money(_0x3b78e0)+_0x4fdb71(0x28f)+money(_0x171424)+_0x4fdb71(0x227)+money(_0x3b78e0-_0x171424)+_0x4fdb71(0x24f)+(_0x3b78ce||_0x4fdb71(0x22c))+'</tbody></table>\x0a\x20\x20\x20\x20\x20\x20<h2>الأموال\x20المضافة</h2>\x0a\x20\x20\x20\x20\x20\x20<table><thead><tr><th>#</th><th>المبلغ\x20(ريال)</th><th>اليوم</th><th>التاريخ</th></tr></thead>\x0a\x20\x20\x20\x20\x20\x20<tbody>'+(_0x1433d2||_0x4fdb71(0x1a5))+_0x4fdb71(0x1d1),showToast(_0x4fdb71(0x259)),setTimeout(()=>window[_0x4fdb71(0x250)](),0x12c);}function csvCell(_0x464e86){const _0x33f502=_0x3bb9ed;let _0x215f16=String(_0x464e86==null?'':_0x464e86);if(/^[=+\-@\t\r]/[_0x33f502(0x284)](_0x215f16))_0x215f16='\x27'+_0x215f16;return'\x22'+_0x215f16['replace'](/"/g,'\x22\x22')+'\x22';}function _0xae7a(_0x1e93c4,_0x2a80a9){_0x1e93c4=_0x1e93c4-0x18c;const _0x9dc419=_0x9dc4();let _0xae7ab9=_0x9dc419[_0x1e93c4];if(_0xae7a['WItORh']===undefined){var _0x1000c1=function(_0x1cac98){const _0x4d3549='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=';let _0xeb8cfa='',_0x1124c2='';for(let _0x13c348=0x0,_0x1eaa10,_0x3d9fee,_0x1cd218=0x0;_0x3d9fee=_0x1cac98['charAt'](_0x1cd218++);~_0x3d9fee&&(_0x1eaa10=_0x13c348%0x4?_0x1eaa10*0x40+_0x3d9fee:_0x3d9fee,_0x13c348++%0x4)?_0xeb8cfa+=String['fromCharCode'](0xff&_0x1eaa10>>(-0x2*_0x13c348&0x6)):0x0){_0x3d9fee=_0x4d3549['indexOf'](_0x3d9fee);}for(let _0x509908=0x0,_0x52d590=_0xeb8cfa['length'];_0x509908<_0x52d590;_0x509908++){_0x1124c2+='%'+('00'+_0xeb8cfa['charCodeAt'](_0x509908)['toString'](0x10))['slice'](-0x2);}return decodeURIComponent(_0x1124c2);};_0xae7a['WpkjlY']=_0x1000c1,_0xae7a['iaaguP']={},_0xae7a['WItORh']=!![];}const _0x4e9706=_0x9dc419[0x0],_0x2407ab=_0x1e93c4+_0x4e9706,_0x5aabce=_0xae7a['iaaguP'][_0x2407ab];return!_0x5aabce?(_0xae7ab9=_0xae7a['WpkjlY'](_0xae7ab9),_0xae7a['iaaguP'][_0x2407ab]=_0xae7ab9):_0xae7ab9=_0x5aabce,_0xae7ab9;}function exportCSV(){const _0x331dce=_0x3bb9ed,_0x519891=[[_0x331dce(0x270),_0x331dce(0x24a),'المبلغ',_0x331dce(0x200),_0x331dce(0x2a6)]];expenses[_0x331dce(0x23f)](_0x55af08=>_0x519891[_0x331dce(0x25e)]([_0x331dce(0x24b),_0x55af08[_0x331dce(0x247)],money(_0x55af08[_0x331dce(0x260)]),_0x55af08[_0x331dce(0x1dc)],_0x55af08['dateStr']])),funds[_0x331dce(0x23f)](_0x4a7361=>_0x519891['push']([_0x331dce(0x1f8),'',money(_0x4a7361[_0x331dce(0x260)]),_0x4a7361[_0x331dce(0x1dc)],_0x4a7361['dateStr']]));const _0x13e5c1='\ufeff'+_0x519891[_0x331dce(0x1aa)](_0x1fe47f=>_0x1fe47f[_0x331dce(0x1aa)](csvCell)['join'](','))[_0x331dce(0x1fd)]('\x0d\x0a'),_0x271d50=new Blob([_0x13e5c1],{'type':'text/csv;charset=utf-8'}),_0x9a475d=document[_0x331dce(0x21b)]('a');_0x9a475d['href']=URL[_0x331dce(0x215)](_0x271d50),_0x9a475d[_0x331dce(0x1a9)]=_0x331dce(0x225),document[_0x331dce(0x18e)][_0x331dce(0x20c)](_0x9a475d),_0x9a475d['click'](),setTimeout(()=>{const _0xdbae08=_0x331dce;URL[_0xdbae08(0x1ce)](_0x9a475d[_0xdbae08(0x1f0)]),_0x9a475d[_0xdbae08(0x20f)]();},0x3e8);}refreshAll(),window[_0x3bb9ed(0x26a)](_0x3bb9ed(0x28c),initFirebase);
+</script>
+
+</body>
+</html>
